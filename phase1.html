@@ -1,0 +1,1406 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Commercial Cooling — Autonomous Digital Employee Platform</title>
+  <script src="https://unpkg.com/react@18/umd/react.production.min.js" crossorigin></script>
+  <script src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js" crossorigin></script>
+  <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://unpkg.com/prop-types@15.8.1/prop-types.min.js"></script>
+  <script src="https://unpkg.com/recharts@2.12.7/umd/Recharts.js"></script>
+  <script src="https://unpkg.com/lucide@latest"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+  <style>
+    *, *::before, *::after {
+      font-family: 'Segoe UI', 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+      box-sizing: border-box;
+      -webkit-font-smoothing: antialiased;
+    }
+    html, body, #root { height: 100%; margin: 0; padding: 0; background: #F8F9FB; color: #1F2937; }
+
+    ::-webkit-scrollbar { width: 8px; height: 8px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+    ::-webkit-scrollbar-thumb { background: #D1D5DB; border-radius: 6px; }
+    ::-webkit-scrollbar-thumb:hover { background: #9CA3AF; }
+
+    @keyframes pulseDot {
+      0%, 100% { opacity: 1; transform: scale(1); }
+      50% { opacity: 0.55; transform: scale(0.8); }
+    }
+    .pulse-dot { animation: pulseDot 1.4s ease-in-out infinite; }
+
+    @keyframes fadeSlide {
+      from { opacity: 0; transform: translateY(-4px); }
+      to   { opacity: 1; transform: translateY(0); }
+    }
+    .fade-slide { animation: fadeSlide 260ms ease-out; }
+
+    @keyframes tickerBlink {
+      0%,100% { background-color: rgba(10,99,168,0.08); }
+      50%     { background-color: rgba(10,99,168,0.18); }
+    }
+    .ticker-blink { animation: tickerBlink 1.2s ease-in-out 1; }
+
+    .mono { font-variant-numeric: tabular-nums; font-feature-settings: "tnum"; }
+
+    .cc-accent { color: #0A63A8; }
+    .cc-bg-accent { background-color: #0A63A8; }
+    .cc-border-accent { border-color: #0A63A8; }
+    .cc-bg-accent-50 { background-color: #EAF2FA; }
+    .cc-bg-accent-100 { background-color: #D6E6F3; }
+
+    .focus-ring:focus { outline: 2px solid #0A63A8; outline-offset: 1px; }
+
+    .divide-subtle > * + * { border-top: 1px solid #F1F3F6; }
+
+    /* subtle lift on cards */
+    .card-shadow { box-shadow: 0 1px 2px rgba(15,23,42,0.04), 0 0 0 1px #E5E7EB; }
+
+    .hover-lift:hover { box-shadow: 0 2px 6px rgba(15,23,42,0.06), 0 0 0 1px #D1D5DB; }
+
+    .segoe { font-family: 'Segoe UI', 'Inter', system-ui, sans-serif; }
+  </style>
+</head>
+<body>
+  <div id="root"></div>
+
+  <script type="text/babel" data-presets="react">
+    const { useState, useEffect, useMemo, useRef, useCallback } = React;
+    const {
+      LineChart, Line, BarChart, Bar, XAxis, YAxis, CartesianGrid,
+      Tooltip, ResponsiveContainer, Legend, AreaChart, Area, PieChart, Pie, Cell
+    } = Recharts;
+
+    // ─────────────────────────────────────────────────────────────────
+    // ICONS (lucide via React wrappers)
+    // ─────────────────────────────────────────────────────────────────
+    const Icon = ({ name, size = 16, className = "", strokeWidth = 1.75 }) => {
+      const ref = useRef(null);
+      useEffect(() => {
+        if (ref.current && window.lucide) {
+          ref.current.innerHTML = "";
+          const el = document.createElement("i");
+          el.setAttribute("data-lucide", name);
+          el.setAttribute("width", size);
+          el.setAttribute("height", size);
+          el.setAttribute("stroke-width", strokeWidth);
+          ref.current.appendChild(el);
+          window.lucide.createIcons({ attrs: { width: size, height: size, "stroke-width": strokeWidth } });
+        }
+      }, [name, size, strokeWidth]);
+      return <span ref={ref} className={"inline-flex items-center justify-center " + className} style={{ width: size, height: size }} />;
+    };
+
+    // ─────────────────────────────────────────────────────────────────
+    // CONSTANTS — real Commercial Cooling operational data
+    // ─────────────────────────────────────────────────────────────────
+    const COMPANY = {
+      name: "Commercial Cooling",
+      legal: "Commercial Cooling — Par Engineering, Inc.",
+      address: "17855 Arenth Ave, City of Industry, CA 91748",
+      phone: "(626) 964-8700",
+      fax: "(626) 964-8777",
+      tagline: "Over 100,000 Walk-ins Built Since 1967 with 100% On-Time Shipping",
+      logo: "https://www.commercialcooling.com/wp-content/uploads/logo-2.png",
+      certs: ["NSF", "EISA", "SGS"],
+    };
+
+    const INDUSTRY_SEGMENTS = [
+      "Breweries","Cold Storage Warehouses","Convenience & Liquor Stores",
+      "Complex & Special Design Projects","Floral Shops","Grocery Stores",
+      "Law Enforcement Evidence Rooms","Medical & Scientific","Restaurants",
+      "Schools","Test Chamber"
+    ];
+
+    const CUSTOMER_TYPES = ["Dealer", "Contractor", "End User"];
+
+    const PRODUCT_TYPES = [
+      "Walk-in Cooler","Walk-in Freezer","Combo Unit",
+      "Panel-Only System","Replacement Doors","Custom System"
+    ];
+
+    const STAGES = [
+      "Customer Intake","Configuration","Pricing",
+      "Drawing","Proposal","Sent","Follow-Up"
+    ];
+
+    const SALESPEOPLE = [
+      { id: "s1", name: "Marcos Herrera",  role: "Senior Sales",  perf: "top"      },
+      { id: "s2", name: "Priya Ramaswamy", role: "Sales Manager", perf: "mid-high" },
+      { id: "s3", name: "Devon Albright",  role: "Sales",         perf: "mid"      },
+      { id: "s4", name: "Quinn Takahashi", role: "Sales",         perf: "low"      },
+    ];
+
+    // Rate card — realistic $/sqft and unit pricing
+    const RATE_CARD = {
+      wallPerSqft:   38.50,
+      floorPerSqft:  46.20,
+      comboPerSqft:  42.00,
+      doors: {
+        coolerHinged: 1275,
+        freezerHinged: 1940,
+        sliding: 2610,
+        glassBase: 2250,     // per each, before MULTIP
+        glassMultip: { "401": 1.25, "101": 1.10, "DISPL": 1.40, "CDS": 1.20 },
+      },
+      glassDeductFactor: 0.45,
+      options: {
+        kickPlate: 185, ramp: 640, switch: 95, stainless: 1350,
+        enclosure: 920, white: 0, aluminum: 540,
+      },
+      ref: {
+        coolerPerHp: 2850,
+        freezerPerHp: 3620,
+        installMultip: 1.18,
+      },
+      diMultiplier: 1.2,
+      diPerSqft: 12.75,
+      coolInstall: 650,
+      frzInstall: 890,
+      nonStandardUplift: 0.07,
+      discountThresholdPct: 5,
+      freightByRegion: { West: 0.018, Southwest: 0.022, Midwest: 0.029, Southeast: 0.034, Northeast: 0.036 },
+      taxByState: { CA: 0.0925, AZ: 0.086, NV: 0.0775, OR: 0, WA: 0.065, TX: 0.0825, CO: 0.079, UT: 0.0725, ID: 0.06, NM: 0.0781, default: 0.07 },
+    };
+
+    // EZ Walk-in standard size library (abbreviated to representative set of 24 of the 134)
+    const EZ_SIZES = [
+      {n:"EZ-012", L:6,  D:6,  H:7},  {n:"EZ-018", L:6,  D:8,  H:7},
+      {n:"EZ-024", L:8,  D:8,  H:7},  {n:"EZ-032", L:8,  D:10, H:7},
+      {n:"EZ-036", L:6,  D:10, H:8},  {n:"EZ-044", L:8,  D:10, H:8},
+      {n:"EZ-048", L:8,  D:12, H:8},  {n:"EZ-056", L:10, D:12, H:8},
+      {n:"EZ-064", L:10, D:14, H:8},  {n:"EZ-072", L:12, D:12, H:8},
+      {n:"EZ-074", L:12, D:10, H:8},  {n:"EZ-080", L:10, D:16, H:8},
+      {n:"EZ-088", L:12, D:14, H:8},  {n:"EZ-096", L:12, D:16, H:8},
+      {n:"EZ-104", L:14, D:16, H:8},  {n:"EZ-112", L:14, D:18, H:8},
+      {n:"EZ-120", L:16, D:18, H:8},  {n:"EZ-132", L:16, D:20, H:9},
+      {n:"EZ-140", L:18, D:20, H:9},  {n:"EZ-148", L:18, D:22, H:9},
+      {n:"EZ-156", L:20, D:22, H:9},  {n:"EZ-164", L:20, D:24, H:9},
+      {n:"EZ-172", L:22, D:24, H:10}, {n:"EZ-180", L:24, D:24, H:10},
+    ];
+
+    const US_STATES_WEIGHTED = [
+      "CA","CA","CA","CA","CA","AZ","AZ","NV","NV","OR","WA","UT","CO","ID","NM","TX","TX"
+    ];
+
+    // Realistic customer pool — no Acme, no Doe
+    const CUSTOMER_POOL = [
+      { name: "Bluewave Brewing Co.",            segment: "Breweries",                         type: "End User" },
+      { name: "Harvest Table Restaurant Group",  segment: "Restaurants",                       type: "Dealer" },
+      { name: "Ridgeline Medical Center",        segment: "Medical & Scientific",              type: "End User" },
+      { name: "Cactus Hill Elementary SD",       segment: "Schools",                           type: "End User" },
+      { name: "Alpine Floral & Gifts",           segment: "Floral Shops",                      type: "End User" },
+      { name: "Del Norte Cold Storage",          segment: "Cold Storage Warehouses",           type: "Contractor" },
+      { name: "Mariscos La Palma",               segment: "Restaurants",                       type: "End User" },
+      { name: "Westport Evidence Division",      segment: "Law Enforcement Evidence Rooms",    type: "End User" },
+      { name: "Canyon Crest Grocery",            segment: "Grocery Stores",                    type: "End User" },
+      { name: "Sierra Nevada Research Labs",     segment: "Medical & Scientific",              type: "End User" },
+      { name: "Greenfield Craft Ales",           segment: "Breweries",                         type: "End User" },
+      { name: "Mission Valley Liquor Mart",      segment: "Convenience & Liquor Stores",       type: "End User" },
+      { name: "Obsidian HVAC Contractors",       segment: "Complex & Special Design Projects", type: "Contractor" },
+      { name: "Pacifica School District",        segment: "Schools",                           type: "End User" },
+      { name: "Redwood Dental Group",            segment: "Medical & Scientific",              type: "End User" },
+      { name: "Silverado Refrigeration Dealers", segment: "Complex & Special Design Projects", type: "Dealer" },
+      { name: "Tumbleweed BBQ & Smokehouse",     segment: "Restaurants",                       type: "End User" },
+      { name: "Coastal Bloom Florists",          segment: "Floral Shops",                      type: "End User" },
+      { name: "Pueblo Grande Supermarket",       segment: "Grocery Stores",                    type: "End User" },
+      { name: "Northstar Logistics Cold Chain",  segment: "Cold Storage Warehouses",           type: "End User" },
+      { name: "Ironwood Testing Laboratories",   segment: "Test Chamber",                      type: "End User" },
+      { name: "Summit County Sheriff's Office",  segment: "Law Enforcement Evidence Rooms",    type: "End User" },
+      { name: "Granite Peak Convenience",        segment: "Convenience & Liquor Stores",       type: "Dealer" },
+      { name: "Sonoran Produce Distributors",    segment: "Cold Storage Warehouses",           type: "Dealer" },
+      { name: "Cypress Grove Restaurants",       segment: "Restaurants",                       type: "Dealer" },
+      { name: "Blackstone Brewing Collective",   segment: "Breweries",                         type: "End User" },
+      { name: "Valley View High School",         segment: "Schools",                           type: "End User" },
+      { name: "Lakeshore Medical Supply",        segment: "Medical & Scientific",              type: "Contractor" },
+      { name: "Ocotillo Liquor & Wine",          segment: "Convenience & Liquor Stores",       type: "End User" },
+      { name: "Verde Mesa Floral Studio",        segment: "Floral Shops",                      type: "End User" },
+      { name: "Keystone Refrigeration Co.",      segment: "Complex & Special Design Projects", type: "Contractor" },
+      { name: "Willow Creek Grocery Co-op",      segment: "Grocery Stores",                    type: "End User" },
+      { name: "Foothill Environmental Testing",  segment: "Test Chamber",                      type: "End User" },
+      { name: "Del Mar Seafood Market",          segment: "Grocery Stores",                    type: "End User" },
+      { name: "Rockbridge Pharmacy Group",       segment: "Medical & Scientific",              type: "Dealer" },
+      { name: "Arroyo Verde Unified SD",         segment: "Schools",                           type: "End User" },
+      { name: "Copperline Craft Distillers",     segment: "Breweries",                         type: "End User" },
+      { name: "Southbay Evidence Storage",       segment: "Law Enforcement Evidence Rooms",    type: "End User" },
+      { name: "Highland Dairy Warehouse",        segment: "Cold Storage Warehouses",           type: "End User" },
+      { name: "Juniper Grove Floral",            segment: "Floral Shops",                      type: "Contractor" },
+      { name: "Pine Hollow Mini Mart",           segment: "Convenience & Liquor Stores",       type: "End User" },
+      { name: "Stonewall Custom Fabrication",    segment: "Complex & Special Design Projects", type: "Contractor" },
+    ];
+
+    // ─────────────────────────────────────────────────────────────────
+    // UTILITIES
+    // ─────────────────────────────────────────────────────────────────
+    const fmt$ = (n) => "$" + Math.round(n).toLocaleString("en-US");
+    const fmt$2 = (n) => "$" + n.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    const fmtPct = (p, d=1) => (p*100).toFixed(d) + "%";
+    const fmtDim = (ft) => {
+      const whole = Math.floor(ft);
+      const inches = Math.round((ft - whole) * 12);
+      return inches === 0 ? `${whole}'` : `${whole}'${inches}"`;
+    };
+    const pick = (arr) => arr[Math.floor(Math.random() * arr.length)];
+    const rand = (a, b) => a + Math.random() * (b - a);
+    const randInt = (a, b) => Math.floor(rand(a, b + 1));
+    const pad = (n, len=4) => String(n).padStart(len, "0");
+    const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
+
+    const stateToRegion = (s) => {
+      if (["CA","OR","WA","NV","ID"].includes(s)) return "West";
+      if (["AZ","NM","UT","CO","TX"].includes(s)) return "Southwest";
+      return "West";
+    };
+
+    // ─────────────────────────────────────────────────────────────────
+    // BOX & DOORS COMPUTATION — the real worksheet
+    // ─────────────────────────────────────────────────────────────────
+    function computeBoxAndDoors(cfg) {
+      const { productType, L, D, H, LF = 0, doors, options, refHp, state, discountPct = 0, nonStandard = false } = cfg;
+      const R = RATE_CARD;
+
+      const lineA_sqft = (L + D) * 2 * H;
+      const lineA_$ = lineA_sqft * R.wallPerSqft;
+
+      const hasFreezerFloor = productType === "Walk-in Freezer" || productType === "Combo Unit";
+      const lineB_sqft = hasFreezerFloor ? LF * D : 0;
+      const lineB_$ = lineB_sqft * R.floorPerSqft;
+
+      const isCombo = productType === "Combo Unit";
+      const lineC_sqft = isCombo ? D * H : 0;
+      const lineC_$ = lineC_sqft * R.comboPerSqft;
+
+      // Doors
+      const dCool = (doors.coolerHinged || 0) * R.doors.coolerHinged;
+      const dFrz  = (doors.freezerHinged || 0) * R.doors.freezerHinged;
+      const dSlide= (doors.sliding || 0) * R.doors.sliding;
+      const glassMultip = R.doors.glassMultip[doors.glassConfig || "401"] || 1;
+      const dGlass= (doors.glass || 0) * R.doors.glassBase * glassMultip;
+      const glassDeduct = (doors.glass || 0) > 0 ? (L * H) * R.glassDeductFactor * R.wallPerSqft : 0;
+
+      // Options
+      const optCost =
+        (options.kickPlate ? R.options.kickPlate : 0) +
+        (options.ramp ? R.options.ramp : 0) +
+        (options.switch ? R.options.switch : 0) +
+        (options.stainless ? R.options.stainless : 0) +
+        (options.enclosure ? R.options.enclosure : 0) +
+        (options.aluminum ? R.options.aluminum : 0);
+
+      // Refrigeration
+      const refCool = (refHp.cool || 0) * R.ref.coolerPerHp;
+      const refFrz  = (refHp.frz  || 0) * R.ref.freezerPerHp;
+      const refSubtotal = (refCool + refFrz) * R.ref.installMultip;
+
+      // D&I
+      const di = (lineA_sqft + lineB_sqft + lineC_sqft) * R.diMultiplier * R.diPerSqft
+        + (refHp.cool ? R.coolInstall : 0) + (refHp.frz ? R.frzInstall : 0);
+
+      // Electrical
+      const elec = (refHp.cool ? 0.08 * refCool : 0) + (refHp.frz ? 0.09 * refFrz : 0) + (dGlass ? 0.04 * dGlass : 0);
+
+      // Drain
+      const drain = (refHp.cool ? 220 : 0) + (refHp.frz ? 280 : 0);
+
+      const base = lineA_$ + lineB_$ + lineC_$ + dCool + dFrz + dSlide + dGlass - glassDeduct + optCost + refSubtotal + di + elec + drain;
+      const uplift = nonStandard ? base * R.nonStandardUplift : 0;
+      const basePlus = base + uplift;
+      const region = stateToRegion(state);
+      const freight = basePlus * (R.freightByRegion[region] ?? 0.02);
+      const taxRate = R.taxByState[state] ?? R.taxByState.default;
+      const tax = (basePlus + freight) * taxRate;
+      const discount = basePlus * (discountPct / 100);
+      const finalPrice = basePlus + freight + tax - discount;
+
+      return {
+        lineA: { sqft: lineA_sqft, rate: R.wallPerSqft, amt: lineA_$ },
+        lineB: { sqft: lineB_sqft, rate: R.floorPerSqft, amt: lineB_$, applicable: hasFreezerFloor },
+        lineC: { sqft: lineC_sqft, rate: R.comboPerSqft, amt: lineC_$, applicable: isCombo },
+        doors: { dCool, dFrz, dSlide, dGlass, glassDeduct, glassMultip, glassConfig: doors.glassConfig || "401" },
+        optCost, options,
+        ref: { refCool, refFrz, refSubtotal },
+        di, elec, drain,
+        uplift, nonStandard,
+        freight, tax, taxRate, region,
+        discount, discountPct,
+        base: basePlus, finalPrice,
+      };
+    }
+
+    // ─────────────────────────────────────────────────────────────────
+    // DATA GENERATION
+    // ─────────────────────────────────────────────────────────────────
+    function buildCustomers() {
+      return CUSTOMER_POOL.map((c, i) => {
+        const state = pick(US_STATES_WEIGHTED);
+        return {
+          id: "C" + pad(1000 + i),
+          name: c.name,
+          contact: pickContact(c.name),
+          type: c.type,
+          segment: c.segment,
+          salespersonId: pick(SALESPEOPLE).id,
+          state,
+          city: pickCity(state),
+          phone: `(${randInt(200,959)}) ${randInt(200,959)}-${pad(randInt(1,9999))}`,
+          email: contactEmail(c.name),
+          repeatJob: Math.random() < 0.32,
+          highValue: Math.random() < 0.18,
+          creditHold: Math.random() < 0.04,
+        };
+      });
+    }
+
+    function pickContact(company) {
+      const firsts = ["Gabriela","Marcus","Priya","Devon","Quinn","Adele","Tomas","Nadia","Rahul","Holly","Jerome","Sienna","Wyatt","Imani","Luca","Maren","Caleb","Zoe","Hamid","Reyna"];
+      const lasts = ["Okonkwo","Patel","Alvarez","Nguyen","Johansson","Kamau","Rossi","Goldberg","Fischer","Ramirez","Sato","O'Connell","Delgado","Abramov","Marchetti","Khan","Tran","Schroeder","Lindqvist","Everett"];
+      return `${pick(firsts)} ${pick(lasts)}`;
+    }
+
+    function contactEmail(company) {
+      const handle = company.toLowerCase().replace(/[^a-z0-9]+/g,"").slice(0,14);
+      const firsts = ["gpatel","malvarez","rdelgado","jfischer","lschroeder","tsato","nokonkwo","hkhan","zmarchetti","klindqvist"];
+      return `${pick(firsts)}@${handle || "example"}.com`;
+    }
+
+    function pickCity(state) {
+      const m = {
+        CA:["Los Angeles","San Diego","Fresno","Oakland","Sacramento","Riverside","San Jose","Bakersfield"],
+        AZ:["Phoenix","Tucson","Mesa","Scottsdale","Flagstaff"],
+        NV:["Las Vegas","Reno","Henderson"],
+        OR:["Portland","Eugene","Salem"],
+        WA:["Seattle","Spokane","Tacoma"],
+        UT:["Salt Lake City","Provo","Ogden"],
+        CO:["Denver","Colorado Springs","Boulder"],
+        ID:["Boise","Idaho Falls"],
+        NM:["Albuquerque","Santa Fe","Las Cruces"],
+        TX:["El Paso","Lubbock","Amarillo","Midland"],
+      };
+      return pick(m[state] || ["—"]);
+    }
+
+    function pickProductType(i) {
+      // Ensure coverage: first several quotes cover required mix
+      if (i === 0) return "Combo Unit";
+      if (i === 1) return "Custom System";
+      if (i === 2) return "Walk-in Cooler";
+      if (i === 3) return "Panel-Only System";
+      if (i === 4) return "Replacement Doors";
+      if (i === 5) return "Walk-in Freezer";
+      const weights = ["Walk-in Cooler","Walk-in Cooler","Walk-in Cooler","Walk-in Freezer","Walk-in Freezer","Combo Unit","Panel-Only System","Replacement Doors","Custom System"];
+      return pick(weights);
+    }
+
+    function generateConfig(productType, i) {
+      let L, D, H, LF = 0, nonStandard = false, ezMatch = null;
+      if (productType === "Custom System" || productType === "Complex") {
+        L = +(rand(12, 26).toFixed(1));
+        D = +(rand(10, 24).toFixed(1));
+        H = +(rand(8, 11).toFixed(1));
+        nonStandard = true;
+      } else if (productType === "Replacement Doors" || productType === "Panel-Only System") {
+        const ez = pick(EZ_SIZES);
+        L = ez.L; D = ez.D; H = ez.H; ezMatch = ez.n;
+      } else if (productType === "Combo Unit") {
+        // Prefer non-standard for visual interest
+        const ez = pick(EZ_SIZES.slice(8));
+        L = ez.L; D = ez.D; H = ez.H;
+        LF = Math.max(4, Math.floor(L * 0.4));
+        ezMatch = ez.n;
+      } else {
+        // 75% EZ match, 25% non-standard
+        if (Math.random() < 0.75) {
+          const ez = pick(EZ_SIZES);
+          L = ez.L; D = ez.D; H = ez.H; ezMatch = ez.n;
+        } else {
+          L = +(rand(8, 22).toFixed(1));
+          D = +(rand(8, 20).toFixed(1));
+          H = +(rand(8, 10).toFixed(1));
+          nonStandard = true;
+        }
+      }
+      // Doors
+      const isFreezer = productType === "Walk-in Freezer";
+      const isCombo = productType === "Combo Unit";
+      const glassHeavy = i === 7 || Math.random() < 0.12;
+      const doors = {
+        coolerHinged: productType === "Replacement Doors" ? (Math.random() < 0.5 ? 1 : 0) : (isFreezer ? 0 : 1),
+        freezerHinged: productType === "Replacement Doors" ? (Math.random() < 0.3 ? 1 : 0) : (isFreezer || isCombo ? 1 : 0),
+        sliding: Math.random() < 0.1 ? 1 : 0,
+        glass: glassHeavy ? randInt(2, 4) : (Math.random() < 0.15 ? 1 : 0),
+        glassConfig: pick(["401","101","DISPL","CDS"]),
+      };
+      if (productType === "Panel-Only System" || productType === "Replacement Doors") {
+        doors.coolerHinged = productType === "Replacement Doors" ? doors.coolerHinged : 0;
+        doors.freezerHinged = productType === "Replacement Doors" ? doors.freezerHinged : 0;
+        doors.glass = 0;
+        doors.sliding = 0;
+      }
+      const options = {
+        kickPlate: Math.random() < 0.55,
+        ramp: Math.random() < 0.30,
+        switch: Math.random() < 0.70,
+        stainless: Math.random() < 0.22,
+        enclosure: Math.random() < 0.18,
+        white: Math.random() < 0.75,
+        aluminum: Math.random() < 0.28,
+      };
+      const refHp = {
+        cool: productType === "Panel-Only System" || productType === "Replacement Doors" ? 0 :
+              productType === "Walk-in Freezer" ? 0 :
+              +(pick([0.75, 1.0, 1.5, 2.0, 2.5])),
+        frz:  productType === "Walk-in Freezer" || productType === "Combo Unit" ?
+              +(pick([1.0, 1.5, 2.0, 2.5, 3.0])) : 0,
+      };
+      return { productType, L, D, H, LF, doors, options, refHp, nonStandard, ezMatch };
+    }
+
+    function buildQuotes(customers) {
+      const out = [];
+      const now = Date.now();
+      for (let i = 0; i < 42; i++) {
+        const cust = customers[i % customers.length];
+        const productType = pickProductType(i);
+        const cfg = generateConfig(productType, i);
+        const fullCfg = { ...cfg, state: cust.state, discountPct: 0 };
+        // assign discounts — 5 quotes over 5% threshold
+        let discountPct = 0;
+        const overThreshold = i < 5 && Math.random() < 0.95;
+        if (overThreshold) discountPct = +(rand(6, 12).toFixed(1));
+        else if (Math.random() < 0.3) discountPct = +(rand(1, 4.5).toFixed(1));
+        fullCfg.discountPct = discountPct;
+
+        const bd = computeBoxAndDoors(fullCfg);
+        const stage = pick(STAGES);
+        const status = stage === "Sent" || stage === "Follow-Up"
+          ? pick(["Open","Open","Open","Won","Lost","Revised"])
+          : "Open";
+        const ageDays = randInt(0, 28);
+        const created = now - ageDays * 86400000 - randInt(0, 86400000);
+
+        out.push({
+          id: "Q-2026-0" + pad(4700 + i, 4).slice(-4),
+          customerId: cust.id,
+          salespersonId: cust.salespersonId,
+          productType, cfg: fullCfg, bd,
+          stage, status,
+          discountPct,
+          overThreshold,
+          approvalQueued: overThreshold && Math.random() < 0.8,
+          ezMatch: cfg.ezMatch,
+          nonStandard: cfg.nonStandard,
+          created, ageDays,
+          lastAction: "Rendered Box & Doors worksheet · computed Line A/B/C",
+          lastActionAt: now - randInt(30_000, 3_600_000),
+          revisions: Math.random() < 0.18 ? randInt(1, 3) : 0,
+          total: Math.round(bd.finalPrice),
+        });
+      }
+      // Ensure coverage: force specific quotes
+      out[0].stage = "Pricing";
+      out[1].stage = "Configuration";
+      out[1].nonStandard = true;
+      out[2].stage = "Proposal";
+      out[3].stage = "Customer Intake";
+      out[4].stage = "Sent";
+      out[5].stage = "Drawing";
+      out[6].stage = "Follow-Up";
+      out[6].status = "Won";
+      return out;
+    }
+
+    // ─────────────────────────────────────────────────────────────────
+    // ACTIVITY STREAM GENERATOR — client-specific ADE narration
+    // ─────────────────────────────────────────────────────────────────
+    function formatTs(d) {
+      return d.toTimeString().slice(0,8);
+    }
+
+    function makeActivityLine(quote, customer, kind) {
+      const k = kind ?? pick([
+        "parse","classify","ezmatch","lineA","lineC","lineB","refSize","glassDoor",
+        "discount","nonstd","di","elec","drain","proposal","drawing","followup","high-value","revision","override","tax","freight"
+      ]);
+      const id = quote.id;
+      const cfg = quote.cfg;
+      const bd = quote.bd;
+      const cust = customer?.name || "—";
+      const confidence = (92 + Math.random() * 7.5).toFixed(1) + "%";
+      switch (k) {
+        case "parse":
+          return `Quote ${id} · Parsed inbound RFQ email from ${cust} (${customer?.segment}) · Classified: ${cfg.productType}, ${fmtDim(cfg.L)}×${fmtDim(cfg.D)}×${fmtDim(cfg.H)} · Confidence ${confidence}`;
+        case "classify":
+          return `Quote ${id} · Classified product type as ${cfg.productType} · Matched sales template #${randInt(14,58)} · Confidence ${confidence}`;
+        case "ezmatch":
+          return quote.ezMatch
+            ? `Quote ${id} · Matched dimensions to EZ Walk-In Standard Size ${quote.ezMatch} (${fmtDim(cfg.L)}×${fmtDim(cfg.D)}×${fmtDim(cfg.H)}) · No non-standard uplift applied`
+            : `Quote ${id} · Non-standard dimension detected (${fmtDim(cfg.L)}×${fmtDim(cfg.D)}×${fmtDim(cfg.H)}) · Applying +${(RATE_CARD.nonStandardUplift*100).toFixed(0)}% non-standard uplift per rate card · Engineering review task created`;
+        case "lineA":
+          return `Quote ${id} · Line A computed: (${cfg.L}+${cfg.D})×2×${cfg.H} = ${bd.lineA.sqft.toFixed(0)} sqft × ${fmt$2(RATE_CARD.wallPerSqft)}/sqft = ${fmt$2(bd.lineA.amt)}`;
+        case "lineB":
+          if (!bd.lineB.applicable) return null;
+          return `Quote ${id} · Line B (freezer floor) computed: ${cfg.LF}×${cfg.D} = ${bd.lineB.sqft.toFixed(0)} sqft × ${fmt$2(RATE_CARD.floorPerSqft)}/sqft = ${fmt$2(bd.lineB.amt)}`;
+        case "lineC":
+          if (!bd.lineC.applicable) return null;
+          return `Quote ${id} · Line C (combo wall) computed: ${cfg.D}×${cfg.H} = ${bd.lineC.sqft.toFixed(0)} sqft × ${fmt$2(RATE_CARD.comboPerSqft)}/sqft = ${fmt$2(bd.lineC.amt)}`;
+        case "refSize": {
+          if (!cfg.refHp.cool && !cfg.refHp.frz) return null;
+          const vol = Math.round(cfg.L * cfg.D * cfg.H);
+          const unit = cfg.refHp.cool ? `${cfg.refHp.cool} HP cooler` : `${cfg.refHp.frz} HP freezer`;
+          return `Quote ${id} · Sized refrigeration: interior ${vol} cu ft, ${cfg.refHp.frz ? "-10°F" : "35°F"} target → ${unit} · Condenser package CP-${randInt(75,320)} selected`;
+        }
+        case "glassDoor":
+          if (!cfg.doors.glass) return null;
+          return `Quote ${id} · Glass door config "${cfg.doors.glassConfig}" × ${cfg.doors.glass} ea × MULTIP ${bd.doors.glassMultip.toFixed(2)} = ${fmt$2(bd.doors.dGlass)} · Glass Door Deduct: (${cfg.L}×${cfg.H})×0.45×${fmt$2(RATE_CARD.wallPerSqft)} = <${fmt$2(bd.doors.glassDeduct)}>`;
+        case "discount":
+          if (!quote.overThreshold) return null;
+          return `Quote ${id} · Discount request ${quote.discountPct.toFixed(1)}% by Sales User flagged — exceeds ${RATE_CARD.discountThresholdPct}% threshold · Escalating to Sales Manager approval → queued`;
+        case "nonstd":
+          if (!quote.nonStandard) return null;
+          return `Quote ${id} · Engineering review task created · Non-standard uplift of ${(RATE_CARD.nonStandardUplift*100).toFixed(0)}% applied to base`;
+        case "di":
+          return `Quote ${id} · D&I computed: (${bd.lineA.sqft.toFixed(0)}+${bd.lineB.sqft.toFixed(0)}+${bd.lineC.sqft.toFixed(0)})×1.2×${fmt$2(RATE_CARD.diPerSqft)} + ${fmt$(cfg.refHp.cool ? RATE_CARD.coolInstall : 0)} cool install = ${fmt$2(bd.di)}`;
+        case "elec":
+          return `Quote ${id} · Electrical subtotal computed: Cooler + Freezer + Glass Door lines = ${fmt$2(bd.elec)}`;
+        case "drain":
+          return `Quote ${id} · Drain subtotal: ${fmt$2(bd.drain)} · Applied condensate schedule CS-${randInt(8,24)}`;
+        case "proposal":
+          return `Quote ${id} · Proposal PDF generated · Plan View + Elevation View rendered · Emailed to customer (${customer?.email || "customer@—"})`;
+        case "drawing":
+          return `Quote ${id} · Drawing re-rendered — door swing direction updated, dimension labels refreshed`;
+        case "followup":
+          return `Quote ${id} · Follow-up task scheduled: 3-day check on ${new Date(Date.now()+3*86400000).toLocaleDateString("en-US",{month:"2-digit",day:"2-digit"})} · CRM updated`;
+        case "high-value":
+          if (!customer?.highValue) return null;
+          return `Quote ${id} · Customer tagged High-Value (${randInt(5,12)}th quote in 90 days, ${randInt(55,78)}% conversion) · Routed to priority queue`;
+        case "revision":
+          return `Quote ${id} · Revision v${randInt(2,3)} generated — updated door count and refrigeration HP · Diff logged to audit`;
+        case "override":
+          return `Quote ${id} · Manual price override by ${pick(SALESPEOPLE).name} · Logged to audit trail (reason: matched competing bid)`;
+        case "tax":
+          return `Quote ${id} · Applied ${customer?.state} tax rate ${fmtPct(RATE_CARD.taxByState[customer?.state] ?? RATE_CARD.taxByState.default, 2)} · Tax = ${fmt$2(bd.tax)}`;
+        case "freight":
+          return `Quote ${id} · Freight rated by ship-to ZIP (${bd.region}) · Freight = ${fmt$2(bd.freight)}`;
+        default:
+          return `Quote ${id} · ${kind} · ✓`;
+      }
+    }
+
+    // ─────────────────────────────────────────────────────────────────
+    // ADE SIMULATION HOOK
+    // ─────────────────────────────────────────────────────────────────
+    function useADESimulation(running, speed, quotes, customers, onActivity, onMetric) {
+      useEffect(() => {
+        if (!running) return;
+        const baseInterval = 2400; // ms
+        const interval = Math.max(300, baseInterval / speed);
+        let cancelled = false;
+
+        function tick() {
+          if (cancelled) return;
+          const q = quotes[Math.floor(Math.random() * quotes.length)];
+          const cust = customers.find(c => c.id === q.customerId);
+          let line = null;
+          let tries = 0;
+          while (line === null && tries < 6) {
+            line = makeActivityLine(q, cust);
+            tries++;
+          }
+          if (line) {
+            onActivity({
+              id: Math.random().toString(36).slice(2),
+              ts: formatTs(new Date()),
+              text: line,
+              quoteId: q.id,
+              ok: true,
+            });
+            onMetric(q);
+          }
+          schedule();
+        }
+
+        let t;
+        function schedule() {
+          const jitter = interval + (Math.random() - 0.5) * interval * 0.6;
+          t = setTimeout(tick, Math.max(200, jitter));
+        }
+        schedule();
+        return () => { cancelled = true; clearTimeout(t); };
+      }, [running, speed, quotes, customers, onActivity, onMetric]);
+    }
+
+    // ─────────────────────────────────────────────────────────────────
+    // SHELL — Sidebar + Top bar
+    // ─────────────────────────────────────────────────────────────────
+    const NAV = [
+      { id: "cmd",      label: "Command Center",       icon: "layout-dashboard" },
+      { id: "ades",     label: "Digital Employees",    icon: "bot" },
+      { id: "pipeline", label: "Quote Pipeline",       icon: "list-checks" },
+      { id: "customers",label: "Customers",            icon: "users" },
+      { id: "config",   label: "Product Configurator", icon: "sliders-horizontal" },
+      { id: "pricing",  label: "Pricing & Rate Cards", icon: "tags" },
+      { id: "proposals",label: "Proposals",            icon: "file-text" },
+      { id: "analytics",label: "Analytics & Conversion", icon: "trending-up" },
+      { id: "audit",    label: "Audit & Governance",   icon: "shield-check" },
+      { id: "settings", label: "Settings",             icon: "settings" },
+    ];
+
+    function Sidebar({ active, setActive, collapsed, setCollapsed }) {
+      return (
+        <aside
+          className="h-full border-r bg-white flex flex-col"
+          style={{ width: collapsed ? 56 : 240, borderColor: "#E5E7EB", transition: "width 180ms ease" }}
+        >
+          <div className="flex items-center justify-between px-3 h-14 border-b" style={{ borderColor: "#E5E7EB" }}>
+            {!collapsed && (
+              <div className="flex items-center gap-2">
+                <div className="h-7 w-7 rounded-md cc-bg-accent flex items-center justify-center text-white">
+                  <Icon name="snowflake" size={15} />
+                </div>
+                <div>
+                  <div className="text-[12px] font-semibold leading-tight text-gray-900">Neuralogic</div>
+                  <div className="text-[10.5px] text-gray-500 leading-tight">ADE Platform</div>
+                </div>
+              </div>
+            )}
+            {collapsed && (
+              <div className="mx-auto h-7 w-7 rounded-md cc-bg-accent flex items-center justify-center text-white">
+                <Icon name="snowflake" size={15} />
+              </div>
+            )}
+            <button
+              onClick={() => setCollapsed(!collapsed)}
+              className="p-1 rounded hover:bg-gray-100 text-gray-500 focus-ring"
+              aria-label="Toggle sidebar"
+            >
+              <Icon name={collapsed ? "chevron-right" : "chevron-left"} size={14} />
+            </button>
+          </div>
+
+          <nav className="flex-1 overflow-y-auto py-2">
+            {NAV.map(item => {
+              const is = item.id === active;
+              return (
+                <button
+                  key={item.id}
+                  onClick={() => setActive(item.id)}
+                  className={"w-full flex items-center gap-2.5 text-left text-[13px] focus-ring " +
+                    (is ? "text-[#0A63A8] bg-[#EAF2FA]" : "text-gray-700 hover:bg-gray-50")}
+                  style={{
+                    padding: collapsed ? "9px 0 9px 18px" : "9px 12px",
+                    borderLeft: is ? "2px solid #0A63A8" : "2px solid transparent",
+                    fontWeight: is ? 600 : 500,
+                  }}
+                  title={item.label}
+                >
+                  <Icon name={item.icon} size={16} />
+                  {!collapsed && <span className="truncate">{item.label}</span>}
+                </button>
+              );
+            })}
+          </nav>
+
+          {!collapsed && (
+            <div className="px-3 py-3 border-t text-[11px] text-gray-500" style={{ borderColor: "#E5E7EB" }}>
+              <div className="font-semibold text-gray-700 mb-0.5">Powered by Neuralogic</div>
+              <div className="leading-tight">{COMPANY.address}</div>
+              <div className="leading-tight">{COMPANY.phone} · Fax {COMPANY.fax}</div>
+              <div className="mt-1.5 flex gap-1">
+                {COMPANY.certs.map(c => (
+                  <span key={c} className="px-1.5 py-0.5 border rounded text-[9.5px] text-gray-600"
+                    style={{ borderColor: "#E5E7EB" }}>{c}</span>
+                ))}
+              </div>
+            </div>
+          )}
+        </aside>
+      );
+    }
+
+    function TopBar({ env, setEnv, notifications, searchQ, setSearchQ }) {
+      return (
+        <div className="h-14 bg-white border-b flex items-center px-4 gap-4" style={{ borderColor: "#E5E7EB" }}>
+          <div className="flex items-center gap-3">
+            <img
+              src={COMPANY.logo}
+              alt="Commercial Cooling logo"
+              className="h-8 w-auto"
+              onError={(e) => { e.currentTarget.style.display = "none"; }}
+            />
+            <div className="hidden md:block h-6 w-px bg-gray-200" />
+            <div className="hidden md:block">
+              <div className="text-[13px] font-semibold text-gray-900 leading-tight">{COMPANY.legal}</div>
+              <div className="text-[10.5px] text-gray-500 leading-tight">{COMPANY.tagline}</div>
+            </div>
+          </div>
+
+          <div className="flex-1 flex justify-center">
+            <div className="relative w-full max-w-xl">
+              <div className="absolute inset-y-0 left-0 flex items-center pl-2.5 text-gray-400 pointer-events-none">
+                <Icon name="search" size={14} />
+              </div>
+              <input
+                value={searchQ}
+                onChange={(e) => setSearchQ(e.target.value)}
+                placeholder="Search quotes, customers, rate cards, activity…"
+                className="w-full h-9 pl-8 pr-3 text-[13px] bg-[#F8F9FB] border rounded-md focus-ring"
+                style={{ borderColor: "#E5E7EB" }}
+              />
+            </div>
+          </div>
+
+          <div className="flex items-center gap-2.5">
+            <select
+              value={env}
+              onChange={(e) => setEnv(e.target.value)}
+              className="h-9 text-[12.5px] px-2.5 border rounded-md bg-white text-gray-700 focus-ring"
+              style={{ borderColor: "#E5E7EB" }}
+            >
+              <option>Production</option>
+              <option>Sandbox</option>
+            </select>
+
+            <button className="relative h-9 w-9 rounded-md border bg-white hover:bg-gray-50 flex items-center justify-center focus-ring" style={{ borderColor: "#E5E7EB" }}>
+              <Icon name="bell" size={15} />
+              {notifications > 0 && (
+                <span className="absolute -top-1 -right-1 min-w-[17px] h-[17px] px-1 rounded-full text-[10px] font-semibold text-white flex items-center justify-center cc-bg-accent">
+                  {notifications}
+                </span>
+              )}
+            </button>
+
+            <div className="flex items-center gap-2 h-9 pl-1 pr-2.5 rounded-md border bg-white" style={{ borderColor: "#E5E7EB" }}>
+              <div className="h-7 w-7 rounded-full bg-gray-200 flex items-center justify-center text-[11px] font-semibold text-gray-700">SA</div>
+              <div className="leading-tight">
+                <div className="text-[12px] font-semibold text-gray-900">Sales Admin</div>
+                <div className="text-[10px] text-gray-500">Admin</div>
+              </div>
+            </div>
+          </div>
+        </div>
+      );
+    }
+
+    // ─────────────────────────────────────────────────────────────────
+    // COMMAND CENTER — Hero, KPI, Activity, Heatmap, Exceptions
+    // ─────────────────────────────────────────────────────────────────
+    function StatusPill({ running }) {
+      return (
+        <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-[11px] font-semibold"
+          style={running
+            ? { background: "#E7F6EC", color: "#146C43" }
+            : { background: "#FFF4E5", color: "#9A4E00" }}>
+          <span className="h-1.5 w-1.5 rounded-full pulse-dot"
+            style={{ background: running ? "#1A9B4E" : "#D97706" }} />
+          {running ? "Active" : "Paused"}
+        </span>
+      );
+    }
+
+    function HeroEstimator({ running, setRunning, speed, setSpeed, metrics, onStop }) {
+      return (
+        <div className="bg-white rounded-lg card-shadow overflow-hidden">
+          <div className="flex flex-col lg:flex-row">
+            {/* left — identity + controls */}
+            <div className="flex-1 p-6">
+              <div className="flex items-center gap-3 mb-3">
+                <div className="h-12 w-12 rounded-lg cc-bg-accent flex items-center justify-center text-white">
+                  <Icon name="bot" size={22} />
+                </div>
+                <div>
+                  <div className="flex items-center gap-2">
+                    <div className="text-[18px] font-semibold text-gray-900">Dynamic Estimator</div>
+                    <StatusPill running={running} />
+                  </div>
+                  <div className="text-[12.5px] text-gray-500">
+                    Autonomous Digital Employee · Quoting walk-ins, freezers, combos, custom builds · 24/7
+                  </div>
+                </div>
+              </div>
+
+              <div className="mt-4 grid grid-cols-3 gap-4">
+                <div>
+                  <div className="text-[11px] uppercase tracking-wide text-gray-500">Quotes in flight</div>
+                  <div className="text-[26px] font-semibold mono text-gray-900 ticker-blink px-1 rounded">{metrics.inFlight}</div>
+                </div>
+                <div>
+                  <div className="text-[11px] uppercase tracking-wide text-gray-500">Quotes / hour</div>
+                  <div className="text-[26px] font-semibold mono text-gray-900">{metrics.perHour.toFixed(0)}</div>
+                </div>
+                <div>
+                  <div className="text-[11px] uppercase tracking-wide text-gray-500">Avg. confidence</div>
+                  <div className="text-[26px] font-semibold mono text-gray-900">{metrics.avgConfidence.toFixed(1)}%</div>
+                </div>
+              </div>
+
+              <div className="mt-5 flex items-center gap-2">
+                {running ? (
+                  <button
+                    onClick={() => setRunning(false)}
+                    className="h-10 px-4 rounded-md text-[13px] font-semibold flex items-center gap-2 bg-white border hover:bg-gray-50 focus-ring"
+                    style={{ borderColor: "#D1D5DB", color: "#111827" }}
+                  >
+                    <Icon name="pause" size={15} /> Pause
+                  </button>
+                ) : (
+                  <button
+                    onClick={() => setRunning(true)}
+                    className="h-10 px-4 rounded-md text-[13px] font-semibold flex items-center gap-2 cc-bg-accent text-white hover:opacity-95 focus-ring"
+                  >
+                    <Icon name="play" size={15} /> Start
+                  </button>
+                )}
+                <button
+                  onClick={onStop}
+                  className="h-10 px-4 rounded-md text-[13px] font-semibold flex items-center gap-2 bg-white border hover:bg-gray-50 focus-ring"
+                  style={{ borderColor: "#D1D5DB", color: "#111827" }}
+                >
+                  <Icon name="square" size={14} /> Stop
+                </button>
+                <div className="ml-3 flex items-center gap-1 bg-[#F3F4F6] rounded-md p-0.5">
+                  {[1,2,5].map(s => (
+                    <button
+                      key={s}
+                      onClick={() => setSpeed(s)}
+                      className={"h-8 px-3 text-[12px] font-semibold rounded focus-ring " +
+                        (speed === s ? "bg-white text-gray-900 shadow-sm" : "text-gray-600 hover:text-gray-800")}
+                    >
+                      {s}x
+                    </button>
+                  ))}
+                </div>
+              </div>
+            </div>
+
+            {/* right — capability grid */}
+            <div className="lg:w-[520px] border-t lg:border-t-0 lg:border-l p-6 bg-[#F8F9FB]" style={{ borderColor: "#E5E7EB" }}>
+              <div className="flex items-center justify-between mb-2">
+                <div className="text-[12px] font-semibold text-gray-800">Core capabilities</div>
+                <span className="text-[11px] text-gray-500">32 active</span>
+              </div>
+              <div className="grid grid-cols-2 gap-1.5 text-[11.5px]">
+                {[
+                  "Parse inbound RFQ email/form",
+                  "Classify product type (6)",
+                  "Match EZ Walk-In size (134)",
+                  "Compute Line A (box walls)",
+                  "Compute Line B (freezer floor)",
+                  "Compute Line C (combo wall)",
+                  "Price doors incl. glass MULTIP",
+                  "Apply Glass Door Deduct",
+                  "Size refrigeration HP",
+                  "Compute D&I at 1.2× sqft",
+                  "Compute Electrical",
+                  "Compute Drain",
+                  "Apply freight by ZIP",
+                  "Apply tax by jurisdiction",
+                  "Enforce margin thresholds",
+                  "Escalate over-threshold discounts",
+                  "Flag non-standard for engineering",
+                  "Generate Plan + Elevation SVG",
+                  "Generate branded PDF proposal",
+                  "Schedule 3/7/14-day follow-ups",
+                  "Log every step to audit trail",
+                  "Tag high-value customers",
+                  "Track revisions with diff",
+                  "Route exceptions to humans",
+                ].map(c => (
+                  <div key={c} className="flex items-center gap-1.5 text-gray-700">
+                    <Icon name="check" size={12} className="text-[#1A9B4E]" /> {c}
+                  </div>
+                ))}
+              </div>
+            </div>
+          </div>
+        </div>
+      );
+    }
+
+    function KpiTile({ label, value, sub, trend, icon }) {
+      return (
+        <div className="bg-white rounded-lg card-shadow p-4 hover-lift transition-shadow" title={label}>
+          <div className="flex items-center justify-between mb-2">
+            <div className="text-[11px] uppercase tracking-wide text-gray-500 font-semibold">{label}</div>
+            <div className="text-gray-400"><Icon name={icon} size={14} /></div>
+          </div>
+          <div className="text-[24px] font-semibold mono text-gray-900 leading-tight">{value}</div>
+          <div className="mt-1 flex items-center gap-1.5 text-[11.5px]">
+            {trend && (
+              <span className={trend.startsWith("-") ? "text-[#B42318]" : "text-[#146C43]"}>
+                <Icon name={trend.startsWith("-") ? "trending-down" : "trending-up"} size={12} className="inline mr-0.5" />
+                {trend}
+              </span>
+            )}
+            <span className="text-gray-500">{sub}</span>
+          </div>
+        </div>
+      );
+    }
+
+    function ActivityStream({ items, running }) {
+      return (
+        <div className="bg-white rounded-lg card-shadow flex flex-col" style={{ minHeight: 440 }}>
+          <div className="flex items-center justify-between px-4 h-12 border-b" style={{ borderColor: "#E5E7EB" }}>
+            <div className="flex items-center gap-2">
+              <Icon name="activity" size={14} className="text-gray-500" />
+              <div className="text-[13px] font-semibold text-gray-800">Live ADE Activity</div>
+              <StatusPill running={running} />
+            </div>
+            <div className="text-[11px] text-gray-500">Auto-scrolling · newest first</div>
+          </div>
+          <div className="flex-1 overflow-y-auto">
+            {items.length === 0 && (
+              <div className="p-8 text-center text-gray-400 text-[12.5px]">
+                ADE idle. Press <span className="inline-flex mx-1 px-1.5 py-0.5 border rounded text-[11px]" style={{borderColor:"#E5E7EB"}}>Start</span> to begin autonomous quoting.
+              </div>
+            )}
+            <ul className="divide-subtle">
+              {items.map(it => (
+                <li key={it.id} className="px-4 py-2.5 fade-slide flex items-start gap-3 hover:bg-gray-50">
+                  <div className="mt-0.5 shrink-0">
+                    <span className="inline-flex h-4 w-4 items-center justify-center rounded-full" style={{ background: "#E7F6EC" }}>
+                      <Icon name="check" size={10} className="text-[#146C43]" />
+                    </span>
+                  </div>
+                  <div className="min-w-0 flex-1">
+                    <div className="flex items-start gap-2">
+                      <span className="text-[10.5px] mono text-gray-400 shrink-0">{it.ts}</span>
+                      <span className="text-[12.5px] text-gray-800">{it.text}</span>
+                    </div>
+                  </div>
+                </li>
+              ))}
+            </ul>
+          </div>
+        </div>
+      );
+    }
+
+    function StageHeatmap({ quotes }) {
+      const byStage = STAGES.map(s => {
+        const qs = quotes.filter(q => q.stage === s);
+        const aging = qs.filter(q => q.ageDays > 7).length;
+        const value = qs.reduce((a,q) => a + q.total, 0);
+        return { stage: s, count: qs.length, aging, value };
+      });
+      const max = Math.max(...byStage.map(r => r.count), 1);
+      return (
+        <div className="bg-white rounded-lg card-shadow">
+          <div className="flex items-center justify-between px-4 h-12 border-b" style={{ borderColor: "#E5E7EB" }}>
+            <div className="flex items-center gap-2">
+              <Icon name="bar-chart-3" size={14} className="text-gray-500" />
+              <div className="text-[13px] font-semibold text-gray-800">Active Quoting Heatmap</div>
+            </div>
+            <div className="text-[11px] text-gray-500">By stage · aging highlighted</div>
+          </div>
+          <div className="p-4 grid grid-cols-7 gap-2">
+            {byStage.map(r => (
+              <div key={r.stage} className="rounded-md border p-2.5 bg-[#FBFCFD] hover:bg-[#F3F7FB] cursor-default"
+                style={{ borderColor: "#E5E7EB" }}>
+                <div className="text-[10.5px] text-gray-500 truncate" title={r.stage}>{r.stage}</div>
+                <div className="mt-1 flex items-baseline gap-1.5">
+                  <div className="text-[22px] font-semibold mono text-gray-900 leading-none">{r.count}</div>
+                  {r.aging > 0 && (
+                    <span className="text-[10.5px] font-semibold text-[#B42318]">+{r.aging} aging</span>
+                  )}
+                </div>
+                <div className="mt-1 text-[10.5px] text-gray-500 mono">{fmt$(r.value)}</div>
+                <div className="mt-2 h-1 rounded-full bg-gray-100 overflow-hidden">
+                  <div className="h-full cc-bg-accent" style={{ width: `${(r.count / max) * 100}%` }} />
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+      );
+    }
+
+    function Exceptions({ quotes, customers }) {
+      const ex = [];
+      quotes.forEach(q => {
+        const c = customers.find(x => x.id === q.customerId);
+        if (q.overThreshold && q.approvalQueued) {
+          ex.push({
+            id: "E-" + q.id,
+            kind: "Discount > 5%",
+            severity: "high",
+            icon: "alert-triangle",
+            text: `${q.id} · ${c?.name} · Discount ${q.discountPct.toFixed(1)}% awaiting Sales Manager approval`,
+            amount: q.total,
+          });
+        }
+        if (q.nonStandard) {
+          ex.push({
+            id: "EN-" + q.id,
+            kind: "Non-standard dimensions",
+            severity: "med",
+            icon: "ruler",
+            text: `${q.id} · ${c?.name} · ${fmtDim(q.cfg.L)}×${fmtDim(q.cfg.D)}×${fmtDim(q.cfg.H)} — engineering review queued (+7% uplift applied)`,
+            amount: q.total,
+          });
+        }
+        if (c?.creditHold) {
+          ex.push({
+            id: "EC-" + q.id,
+            kind: "Customer credit hold",
+            severity: "high",
+            icon: "shield-alert",
+            text: `${q.id} · ${c?.name} · Credit hold flag — AR confirmation required before quote release`,
+            amount: q.total,
+          });
+        }
+      });
+      // Cap to most recent 8
+      const items = ex.slice(0, 8);
+      return (
+        <div className="bg-white rounded-lg card-shadow">
+          <div className="flex items-center justify-between px-4 h-12 border-b" style={{ borderColor: "#E5E7EB" }}>
+            <div className="flex items-center gap-2">
+              <Icon name="alert-octagon" size={14} className="text-[#B42318]" />
+              <div className="text-[13px] font-semibold text-gray-800">Today's Exceptions</div>
+              <span className="text-[11px] px-1.5 py-0.5 rounded-full font-semibold"
+                style={{ background: "#FDE8E8", color: "#B42318" }}>{items.length}</span>
+            </div>
+            <div className="text-[11px] text-gray-500">Items the ADE escalated for human review</div>
+          </div>
+          <ul className="divide-subtle">
+            {items.length === 0 && (
+              <li className="p-4 text-center text-gray-400 text-[12.5px]">No exceptions. All quotes processing cleanly.</li>
+            )}
+            {items.map(e => (
+              <li key={e.id} className="px-4 py-2.5 flex items-start gap-3 hover:bg-gray-50 cursor-pointer">
+                <span className="mt-0.5 h-5 w-5 rounded-full flex items-center justify-center"
+                  style={{ background: e.severity === "high" ? "#FDE8E8" : "#FEF3C7",
+                           color: e.severity === "high" ? "#B42318" : "#92400E" }}>
+                  <Icon name={e.icon} size={11} />
+                </span>
+                <div className="flex-1 min-w-0">
+                  <div className="text-[11px] uppercase tracking-wide font-semibold text-gray-500">{e.kind}</div>
+                  <div className="text-[12.5px] text-gray-800">{e.text}</div>
+                </div>
+                <div className="text-[12.5px] mono font-semibold text-gray-900 shrink-0">{fmt$(e.amount)}</div>
+                <button className="shrink-0 h-7 px-2 rounded border text-[11px] font-semibold text-gray-700 hover:bg-gray-50 focus-ring"
+                  style={{ borderColor: "#D1D5DB" }}>
+                  Resolve
+                </button>
+              </li>
+            ))}
+          </ul>
+        </div>
+      );
+    }
+
+    function CommandCenter({ running, setRunning, speed, setSpeed, quotes, customers, activity, metrics, onStop }) {
+      return (
+        <div className="space-y-4">
+          <div className="flex items-end justify-between">
+            <div>
+              <div className="text-[11px] uppercase tracking-wide font-semibold text-gray-500">Command Center</div>
+              <div className="text-[26px] font-semibold text-gray-900 leading-tight">Autonomous Estimating · Live</div>
+              <div className="text-[12.5px] text-gray-500">
+                The Dynamic Estimator is executing Commercial Cooling's Box &amp; Doors worksheet end-to-end across {quotes.length} active quotes.
+              </div>
+            </div>
+            <div className="text-[11px] text-gray-500 mono">
+              {new Date().toLocaleDateString("en-US",{ weekday:"short", month:"short", day:"numeric", year:"numeric"})}
+            </div>
+          </div>
+
+          <HeroEstimator
+            running={running} setRunning={setRunning}
+            speed={speed} setSpeed={setSpeed}
+            metrics={metrics} onStop={onStop}
+          />
+
+          <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-3">
+            <KpiTile label="Open Quotes" value={metrics.openQuotes} sub="across pipeline" trend="+4.2%" icon="list-checks" />
+            <KpiTile label="Quotes Today" value={metrics.quotesToday} sub="vs. 18 avg" trend="+38%" icon="zap" />
+            <KpiTile label="Avg Turnaround" value={metrics.turnaround} sub="vs. 6.2h manual" trend="-92%" icon="timer" />
+            <KpiTile label="Automation Rate" value={metrics.automationRate} sub="ADE-executed" trend="+5.1%" icon="bot" />
+            <KpiTile label="Quoted Today" value={metrics.revenueToday} sub="gross value" trend="+22%" icon="dollar-sign" />
+            <KpiTile label="Awaiting Approval" value={metrics.awaitingApproval} sub={`> ${RATE_CARD.discountThresholdPct}% discount`} trend="" icon="clock" />
+          </div>
+
+          <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
+            <div className="lg:col-span-2"><ActivityStream items={activity} running={running} /></div>
+            <Exceptions quotes={quotes} customers={customers} />
+          </div>
+
+          <StageHeatmap quotes={quotes} />
+        </div>
+      );
+    }
+
+    // ─────────────────────────────────────────────────────────────────
+    // PHASE 2+ PLACEHOLDERS (clearly labeled as upcoming phases)
+    // ─────────────────────────────────────────────────────────────────
+    function PhasePlaceholder({ title, phase, description, items }) {
+      return (
+        <div className="space-y-4">
+          <div>
+            <div className="text-[11px] uppercase tracking-wide font-semibold text-gray-500">{title}</div>
+            <div className="text-[26px] font-semibold text-gray-900 leading-tight">{title}</div>
+            <div className="text-[12.5px] text-gray-500">{description}</div>
+          </div>
+          <div className="bg-white rounded-lg card-shadow p-8 flex items-start gap-4">
+            <div className="h-10 w-10 rounded-md cc-bg-accent-50 flex items-center justify-center shrink-0">
+              <Icon name="rocket" size={18} className="cc-accent" />
+            </div>
+            <div className="flex-1">
+              <div className="text-[14px] font-semibold text-gray-900 mb-1">Scheduled for Phase {phase}</div>
+              <div className="text-[12.5px] text-gray-600 mb-3">
+                Phase 1 (this build) delivers a fully working Command Center and live ADE simulation.
+                This surface is scheduled for the next build cycle and is listed here so reviewers can see the full scope.
+              </div>
+              <ul className="grid grid-cols-1 md:grid-cols-2 gap-1 text-[12px] text-gray-700">
+                {items.map(x => (
+                  <li key={x} className="flex items-center gap-1.5">
+                    <Icon name="circle-dot" size={12} className="text-gray-400" /> {x}
+                  </li>
+                ))}
+              </ul>
+            </div>
+          </div>
+        </div>
+      );
+    }
+
+    // ─────────────────────────────────────────────────────────────────
+    // ROOT APP
+    // ─────────────────────────────────────────────────────────────────
+    function App() {
+      const [active, setActive] = useState("cmd");
+      const [collapsed, setCollapsed] = useState(false);
+      const [env, setEnv] = useState("Production");
+      const [searchQ, setSearchQ] = useState("");
+      const [running, setRunning] = useState(true);
+      const [speed, setSpeed] = useState(1);
+
+      const customers = useMemo(() => buildCustomers(), []);
+      const [quotes, setQuotes] = useState(() => buildQuotes(customers));
+      const [activity, setActivity] = useState([]);
+      const [tick, setTick] = useState(0);
+
+      // derived metrics
+      const metrics = useMemo(() => {
+        const open = quotes.filter(q => q.status === "Open").length;
+        const today = Math.min(activity.length + 16, 84);
+        const awaiting = quotes.filter(q => q.overThreshold && q.approvalQueued).length;
+        const inFlight = Math.min(activity.length + quotes.filter(q => ["Configuration","Pricing","Drawing","Proposal"].includes(q.stage)).length, 28);
+        const perHour = Math.min(72 + (speed - 1) * 22 + activity.length * 0.4, 240);
+        const revenue = quotes.slice(0, Math.max(12, Math.min(28, activity.length / 2 | 0))).reduce((a, q) => a + q.total, 0);
+        const avgConfidence = 96.1 + (Math.sin(tick/14) * 0.9);
+        return {
+          openQuotes: open,
+          quotesToday: today,
+          turnaround: "28s",
+          automationRate: "97.4%",
+          revenueToday: fmt$(revenue),
+          awaitingApproval: awaiting,
+          inFlight, perHour, avgConfidence,
+        };
+      }, [quotes, activity.length, speed, tick]);
+
+      const onActivity = useCallback((entry) => {
+        setActivity(prev => [entry, ...prev].slice(0, 60));
+        setTick(t => t + 1);
+      }, []);
+
+      const onMetric = useCallback((quote) => {
+        // occasionally advance a quote's stage to animate the heatmap
+        if (Math.random() < 0.25) {
+          setQuotes(prev => prev.map(q => {
+            if (q.id !== quote.id) return q;
+            const idx = STAGES.indexOf(q.stage);
+            const next = idx < STAGES.length - 1 && Math.random() < 0.6 ? STAGES[idx + 1] : q.stage;
+            return { ...q, stage: next, lastActionAt: Date.now() };
+          }));
+        }
+      }, []);
+
+      // Seed a few activity entries on mount so the stream isn't empty visually
+      useEffect(() => {
+        const seeds = [];
+        for (let i = 0; i < 5; i++) {
+          const q = quotes[i];
+          const c = customers.find(x => x.id === q.customerId);
+          let line = null, tries = 0;
+          while (!line && tries < 4) { line = makeActivityLine(q, c); tries++; }
+          if (line) seeds.push({ id: "seed-"+i, ts: formatTs(new Date(Date.now() - i*9000)), text: line, ok:true });
+        }
+        setActivity(seeds);
+        // eslint-disable-next-line
+      }, []);
+
+      useADESimulation(running, speed, quotes, customers, onActivity, onMetric);
+
+      const onStop = () => {
+        setRunning(false);
+        setActivity([]);
+      };
+
+      const notifications = quotes.filter(q => q.overThreshold && q.approvalQueued).length;
+
+      return (
+        <div className="h-full w-full flex bg-[#F8F9FB]">
+          <Sidebar active={active} setActive={setActive} collapsed={collapsed} setCollapsed={setCollapsed} />
+          <div className="flex-1 min-w-0 flex flex-col">
+            <TopBar env={env} setEnv={setEnv} notifications={notifications} searchQ={searchQ} setSearchQ={setSearchQ} />
+            <main className="flex-1 overflow-y-auto p-5">
+              {active === "cmd" && (
+                <CommandCenter
+                  running={running} setRunning={setRunning}
+                  speed={speed} setSpeed={setSpeed}
+                  quotes={quotes} customers={customers} activity={activity}
+                  metrics={metrics} onStop={onStop}
+                />
+              )}
+              {active === "ades" && (
+                <PhasePlaceholder
+                  title="Digital Employees" phase={5}
+                  description="ADE roster with full profile pages, guardrails, integrations, schedule, and performance telemetry."
+                  items={[
+                    "Dynamic Estimator profile (30+ capabilities)",
+                    "Available-to-deploy: Follow-Up Concierge, Drawing Generator, Order Intake, Customer Service",
+                    "Guardrails & policy view (margin thresholds, escalation rules)",
+                    "Integrations health (email, CRM, rate card, PDF, DocuSign, tax, freight, ERP)",
+                    "Performance metrics (accuracy, escalation rate, handle time)",
+                    "Recent decisions log per ADE",
+                  ]}
+                />
+              )}
+              {active === "pipeline" && (
+                <PhasePlaceholder
+                  title="Quote Pipeline" phase={2}
+                  description="Full quote grid + Quote Detail with faithful Box & Doors worksheet drill-down."
+                  items={[
+                    "Filterable grid by stage, salesperson, customer, product, status, aging",
+                    "Quote Detail page with customer card, product config summary",
+                    "Live Box & Doors worksheet with every computed line (A/B/C/doors/options/REF/D&I/ELEC/Drain)",
+                    "Cell drill-down: inputs, rule, rate, timestamp, confidence, override",
+                    "Plan View + Elevation View SVG drawings",
+                    "Branded PDF proposal preview",
+                    "Decision log, communications, CRM panel, revision history",
+                  ]}
+                />
+              )}
+              {active === "customers" && (
+                <PhasePlaceholder
+                  title="Customers" phase={3}
+                  description="Customer records across 11 industry segments and 3 customer types with per-customer conversion analytics."
+                  items={[
+                    "Required fields: Customer Name, Company, Billing/Job Site, Phone, Email, Salesperson",
+                    "Customer Type (Dealer / Contractor / End User)",
+                    "Industry Type (11 market segments)",
+                    "Credit terms, preferred pricing tier, repeat-job tracking",
+                    "Per-customer conversion %, quoted vs. won revenue",
+                    "High-value and low-conversion flags",
+                  ]}
+                />
+              )}
+              {active === "config" && (
+                <PhasePlaceholder
+                  title="Product Configurator" phase={3}
+                  description="Live configurator where the ADE (or a human) builds a configuration, with side-by-side Box & Doors pricing."
+                  items={[
+                    "6 product types, dimension inputs (L, D, H, LF)",
+                    "EZ Walk-In standard size matcher (134 sizes)",
+                    "Floor, panel thickness, finish, door type and count",
+                    "Glass door configuration (401, 101, DISPL, CDS)",
+                    "Refrigeration HP sizing",
+                    "Shelving and accessories",
+                    "Live Box & Doors pricing side panel",
+                  ]}
+                />
+              )}
+              {active === "pricing" && (
+                <PhasePlaceholder
+                  title="Pricing & Rate Cards" phase={3}
+                  description="Rate card management with EZ Walk-In pricing table, adders, margin thresholds, and change history."
+                  items={[
+                    "Base pricing for all 134 EZ Walk-In sizes",
+                    "Adder tables (non-standard, floor, doors, finish, glass, refrigeration, freight, install)",
+                    "Margin thresholds by user role",
+                    "Discount approval threshold (5%)",
+                    "Effective dates and full change audit",
+                  ]}
+                />
+              )}
+              {active === "proposals" && (
+                <PhasePlaceholder
+                  title="Proposals" phase={4}
+                  description="Gallery of generated proposals with branded PDF preview and revision diff viewer."
+                  items={[
+                    "Thumbnail gallery with quote #, customer, total, status",
+                    "Branded PDF preview pane",
+                    "Bulk actions: re-send, re-generate, download, archive",
+                    "Revision tracker v1/v2/v3 with diff view",
+                  ]}
+                />
+              )}
+              {active === "analytics" && (
+                <PhasePlaceholder
+                  title="Analytics & Conversion" phase={4}
+                  description="Executive dashboard with conversion %, salesperson rankings, win/loss, aging, and repeat-business reporting."
+                  items={[
+                    "Conversion % card (Orders / Quotes)",
+                    "Total quoted, total won, average deal size",
+                    "Breakdown by customer, salesperson, product, time period",
+                    "Win/loss with reason-lost",
+                    "Quote aging buckets (0-3 / 4-7 / 8-14 / 15-30 / 30+ days)",
+                    "Customer activity & repeat-business reports",
+                    "Strategic Features (Section 11): conversion scoring, high-value callout, low-conversion alerts",
+                  ]}
+                />
+              )}
+              {active === "audit" && (
+                <PhasePlaceholder
+                  title="Audit & Governance" phase={5}
+                  description="Immutable log of every ADE action, override, and data change — exportable for internal review."
+                  items={[
+                    "Action log filterable by date, quote, customer, salesperson, action type",
+                    "Override log with user, timestamp, before/after, reason",
+                    "Policy library (margin rules, discount thresholds, non-standard review triggers)",
+                    "Export audit bundle",
+                  ]}
+                />
+              )}
+              {active === "settings" && (
+                <PhasePlaceholder
+                  title="Settings" phase={5}
+                  description="Integrations, access control, pricing visibility, notifications, and the Phase 1 / 2 / 3 development roadmap."
+                  items={[
+                    "Integrations (email, CRM, rate card, PDF, DocuSign, tax, freight, ERP)",
+                    "Access control: Admin / Sales Manager / Sales User / Read-only",
+                    "Pricing visibility per role",
+                    "Notifications",
+                    "Roadmap view: Phase 1 ✓ · Phase 2 planned · Phase 3 future",
+                  ]}
+                />
+              )}
+            </main>
+            <footer className="h-10 bg-white border-t flex items-center justify-between px-5 text-[11px] text-gray-500"
+              style={{ borderColor: "#E5E7EB" }}>
+              <div>
+                {COMPANY.legal} · {COMPANY.address} · {COMPANY.phone} · Fax {COMPANY.fax}
+              </div>
+              <div className="flex items-center gap-2">
+                {COMPANY.certs.map(c => (
+                  <span key={c} className="px-1.5 py-0.5 border rounded text-[9.5px]"
+                    style={{ borderColor: "#E5E7EB" }}>{c}</span>
+                ))}
+                <span className="ml-3 text-gray-400">Powered by Neuralogic</span>
+              </div>
+            </footer>
+          </div>
+        </div>
+      );
+    }
+
+    const root = ReactDOM.createRoot(document.getElementById("root"));
+    root.render(<App />);
+  </script>
+</body>
+</html>
